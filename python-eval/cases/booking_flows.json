@@ -177,5 +177,5 @@
      {"q": "I want to book with Dr. Khan on 2031-07-15 at 10:00 AM, my name is Aditi", "expect_contains": ["we have availability at"]},
      {"q": "10:00 AM", "expect_contains": ["You are all set"]}
    ],
-   "expect_calendar": {"date_key": "2031-07-15", "time": "10:00 AM", "name_contains": "patient", "doctor": "Dr. Khan"}}
+   "expect_calendar": {"date_key": "2031-07-15", "time": "10:00 AM", "name_contains": "Aditi", "doctor": "Dr. Khan"}}
 ]
