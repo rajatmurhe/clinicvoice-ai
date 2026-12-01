@@ -136,7 +136,8 @@ def extract_appointment_subject(query: str):
     return None
 
 
-NON_NAME_WORDS = ("for", "a", "the", "an", "here", "please", "available", "tomorrow", "today")
+NON_NAME_WORDS = ("for", "a", "the", "an", "here", "please", "available", "tomorrow", "today",
+                  "what", "who", "which", "when", "where", "how", "can", "could", "should", "would", "do", "is")
 
 
 def extract_doctor(query: str, clinic_id=None):
@@ -249,6 +250,23 @@ def handle_reschedule_continuation(query: str, session: dict, reschedule_pending
 
 def handle_booking(query: str, session: dict) -> dict:
     clinic_id = session.get("clinic_id")
+    is_cancel = re.search(r"\bcancel\b|रद्द|कॅन्सल|रद्द कर", query, re.IGNORECASE)
+    is_reschedule = re.search(r"\breschedule\b|तारीख बदल|वेळ बदल|पुढे ढकल|दूसरी तारीख|तारीख आगे", query, re.IGNORECASE)
+    fresh_request = re.search(
+        r"\b(book|schedule|arrange|make)\b|\b(?:need|want|would like|i.?d like)\s+(?:an?|another|new)\s+appointment\b|बुक|भेट ठरव|मुलाकात.*चाहिए", query, re.IGNORECASE
+    )
+    new_patient = re.search(
+        r"\bnew (patient|customer)\b|नया मरी[ज़ज]|नए मरी[ज़ज]|नवीन रुग्ण", query, re.IGNORECASE
+    )
+    starting_booking = bool((fresh_request or new_patient) and not (is_cancel or is_reschedule))
+    if starting_booking:
+        # Changing to a NEW booking abandons lookup only; it never reads or
+        # modifies an existing appointment without verification.
+        if session.get("verification_pending") or session.get("lookup_pending") or session.get("reschedule_pending"):
+            session["booking"] = None
+        for field in ("verification_pending", "lookup_pending", "reschedule_pending", "waitlist_offer"):
+            session[field] = None
+        session["booking_in_progress"] = True
     waitlist_offer = session.get("waitlist_offer")
 
     # Handle verification for lookup, cancel, or reschedule
@@ -386,9 +404,7 @@ def handle_booking(query: str, session: dict) -> dict:
             "agent": "booking"
         }
 
-    is_lookup = re.search(r"(when is|what time is|do i have|does .* have an appointment|appointment time|booking time|appointment details|appointment status|whose appointment|who has .*appointment|look up .*appointment|find .*appointment|check .*appointment|appointment for|कब है|किस समय|माझी.*अपॉइंटमेंट.*कधी)", query, re.IGNORECASE)
-    is_cancel = re.search(r"\bcancel\b|रद्द|कॅन्सल|रद्द कर", query, re.IGNORECASE)
-    is_reschedule = re.search(r"\breschedule\b|तारीख बदल|वेळ बदल|पुढे ढकल|दूसरी तारीख|तारीख आगे", query, re.IGNORECASE)
+    is_lookup = not starting_booking and re.search(r"(when is|what time is|do i have|does .* have an appointment|appointment time|booking time|appointment details|appointment status|whose appointment|who has .*appointment|look up .*appointment|find .*appointment|check .*appointment|कब है|किस समय|माझी.*अपॉइंटमेंट.*कधी)", query, re.IGNORECASE)
     pending_lookup = session.get("lookup_pending")
 
     # A reply to "could you tell me the name the appointment is booked under?"
@@ -471,6 +487,10 @@ def handle_booking(query: str, session: dict) -> dict:
     session["lookup_pending"] = None
     session["booking_in_progress"] = True
 
+    provided_name = extract_name(query)
+    if provided_name:
+        session["patient_name"] = provided_name
+
     pending = session.get("booking")
     requested_time = extract_time(query)
     unrecognized = mentions_unrecognized_doctor(query, clinic_id)
@@ -520,6 +540,16 @@ def handle_booking(query: str, session: dict) -> dict:
             ),
             "guardrailTriggered": False,
             "agent": "booking"
+        }
+
+    if pending and provided_name:
+        slots_text = ", ".join(pending["slots"][:5])
+        return {
+            "response": booking_language(session,
+                "Thank you. Available times on " + pending["date"] + " are " + slots_text + ". Which time would you like?",
+                "धन्यवाद। " + pending["date"] + " को ये समय उपलब्ध हैं: " + slots_text + ". कौन सा समय चाहिए?",
+                "धन्यवाद. " + pending["date"] + " रोजी या वेळा उपलब्ध आहेत: " + slots_text + ". कोणती वेळ हवी?"),
+            "guardrailTriggered": False, "agent": "booking",
         }
 
     date_str = extract_date(query)
