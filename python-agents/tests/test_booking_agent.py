@@ -233,3 +233,69 @@ def test_relative_booking_dates_support_english_hindi_and_marathi(date_text):
 
 def test_booking_time_accepts_24_hour_format():
     assert booking_agent.extract_time("14:45") == "02:45 PM"
+
+
+@pytest.mark.parametrize('query', [
+    'I want to book an appointment for today for a doctor what should I do?',
+    'Book an appointment for tomorrow',
+    'Schedule an appointment for 2031-09-09',
+])
+def test_new_booking_is_not_a_patient_lookup(cal, query):
+    session = {'language': 'en'}
+    result = handle_booking(query, session)
+    assert 'availability' in result['response']
+    assert not session.get('verification_pending')
+    assert session.get('booking')
+
+
+@pytest.mark.parametrize('query', [
+    "I don't have a patient ID, I'm a new customer, I'm a new patient.",
+    'I am a new patient',
+    'मैं नया मरीज हूँ',
+    'मी नवीन रुग्ण आहे',
+    'Book a new appointment for tomorrow',
+])
+def test_new_patient_can_leave_verification_without_accessing_existing_records(cal, monkeypatch, query):
+    import time
+    def forbidden(*args, **kwargs):
+        pytest.fail('A fresh booking must not read or cancel existing appointments')
+    monkeypatch.setattr(booking_agent, 'find_appointments_by_name', forbidden)
+    monkeypatch.setattr(booking_agent, 'cancel_appointment', forbidden)
+    session = {'verification_pending': {'name': 'Priya', 'created_at': time.time(), 'attempts': 0, 'type': 'cancel'}}
+    result = handle_booking(query, session)
+    assert not session.get('verification_pending')
+    assert session['booking_in_progress']
+    assert "couldn't verify" not in result['response']
+
+
+def test_new_patient_name_is_preserved_until_slot_selection(cal):
+    session = {}
+    handle_booking('Book an appointment for 2031-09-09', session)
+    handle_booking('My name is Demo Rajat', session)
+    result = handle_booking('11:00 AM', session)
+    assert result['booking_confirmation']['patient_name'] == 'Demo Rajat'
+
+
+def test_no_unimplemented_portal_is_advertised():
+    from self_service import maybe_add_nudge
+    assert maybe_add_nudge('appointment', 'Choose a date.', 'booking') == 'Choose a date.'
+
+
+@pytest.mark.parametrize('mode', ['legacy', 'graph'])
+def test_api_new_booking_and_verification_recovery(cal, monkeypatch, mode):
+    import main
+    import uuid
+    from fastapi.testclient import TestClient
+    monkeypatch.setattr(main, 'ORCHESTRATOR_MODE', mode)
+    client = TestClient(main.app, headers={'Authorization': 'Bearer ' + os.environ['CLINICVOICE_SERVICE_KEY']})
+    sid = uuid.uuid4().hex
+    def ask(query):
+        r = client.post('/api/agent-query', json={'query': query, 'session_id': sid})
+        assert r.status_code == 200
+        assert 'portal' not in r.json()['response'].lower()
+        return r.json()['response']
+    assert 'availability' in ask('I want to book an appointment for today for a doctor what should I do?')
+    ask('When is my appointment?')
+    assert 'phone number or patient ID' in ask('Priya')
+    assert 'what date' in ask("I don't have a patient ID, I'm a new patient.").lower()
+    assert 'availability' in ask('2031-09-09')
