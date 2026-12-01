@@ -542,6 +542,16 @@ def handle_booking(query: str, session: dict) -> dict:
             "agent": "booking"
         }
 
+    if pending and provided_name:
+        slots_text = ", ".join(pending["slots"][:5])
+        return {
+            "response": booking_language(session,
+                "Thank you. Available times on " + pending["date"] + " are " + slots_text + ". Which time would you like?",
+                "धन्यवाद। " + pending["date"] + " को ये समय उपलब्ध हैं: " + slots_text + ". कौन सा समय चाहिए?",
+                "धन्यवाद. " + pending["date"] + " रोजी या वेळा उपलब्ध आहेत: " + slots_text + ". कोणती वेळ हवी?"),
+            "guardrailTriggered": False, "agent": "booking",
+        }
+
     date_str = extract_date(query)
 
     if not date_str:

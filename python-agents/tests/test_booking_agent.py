@@ -271,7 +271,9 @@ def test_new_patient_can_leave_verification_without_accessing_existing_records(c
 def test_new_patient_name_is_preserved_until_slot_selection(cal):
     session = {}
     handle_booking('Book an appointment for 2031-09-09', session)
-    handle_booking('My name is Demo Rajat', session)
+    named = handle_booking('My name is Demo Rajat', session)
+    assert 'Which time' in named['response']
+    assert '2031-09-09' in named['response']
     result = handle_booking('11:00 AM', session)
     assert result['booking_confirmation']['patient_name'] == 'Demo Rajat'
 
