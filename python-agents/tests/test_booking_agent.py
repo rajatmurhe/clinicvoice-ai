@@ -238,6 +238,8 @@ def test_booking_time_accepts_24_hour_format():
 @pytest.mark.parametrize('query', [
     'I want to book an appointment for today for a doctor what should I do?',
     'Book an appointment for tomorrow',
+    'I would like an appointment for today',
+    'I need an appointment for tomorrow',
     'Schedule an appointment for 2031-09-09',
 ])
 def test_new_booking_is_not_a_patient_lookup(cal, query):
@@ -254,6 +256,7 @@ def test_new_booking_is_not_a_patient_lookup(cal, query):
     'मैं नया मरीज हूँ',
     'मी नवीन रुग्ण आहे',
     'Book a new appointment for tomorrow',
+    'I would like an appointment for tomorrow',
 ])
 def test_new_patient_can_leave_verification_without_accessing_existing_records(cal, monkeypatch, query):
     import time

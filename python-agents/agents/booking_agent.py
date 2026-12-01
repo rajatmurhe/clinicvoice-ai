@@ -253,7 +253,7 @@ def handle_booking(query: str, session: dict) -> dict:
     is_cancel = re.search(r"\bcancel\b|रद्द|कॅन्सल|रद्द कर", query, re.IGNORECASE)
     is_reschedule = re.search(r"\breschedule\b|तारीख बदल|वेळ बदल|पुढे ढकल|दूसरी तारीख|तारीख आगे", query, re.IGNORECASE)
     fresh_request = re.search(
-        r"\b(book|schedule|arrange|make)\b|बुक|भेट ठरव|मुलाकात.*चाहिए", query, re.IGNORECASE
+        r"\b(book|schedule|arrange|make)\b|\b(?:need|want|would like|i.?d like)\s+(?:an?|another|new)\s+appointment\b|बुक|भेट ठरव|मुलाकात.*चाहिए", query, re.IGNORECASE
     )
     new_patient = re.search(
         r"\bnew (patient|customer)\b|नया मरी[ज़ज]|नए मरी[ज़ज]|नवीन रुग्ण", query, re.IGNORECASE
@@ -404,7 +404,7 @@ def handle_booking(query: str, session: dict) -> dict:
             "agent": "booking"
         }
 
-    is_lookup = not starting_booking and re.search(r"(when is|what time is|do i have|does .* have an appointment|appointment time|booking time|appointment details|appointment status|whose appointment|who has .*appointment|look up .*appointment|find .*appointment|check .*appointment|appointment for|कब है|किस समय|माझी.*अपॉइंटमेंट.*कधी)", query, re.IGNORECASE)
+    is_lookup = not starting_booking and re.search(r"(when is|what time is|do i have|does .* have an appointment|appointment time|booking time|appointment details|appointment status|whose appointment|who has .*appointment|look up .*appointment|find .*appointment|check .*appointment|कब है|किस समय|माझी.*अपॉइंटमेंट.*कधी)", query, re.IGNORECASE)
     pending_lookup = session.get("lookup_pending")
 
     # A reply to "could you tell me the name the appointment is booked under?"
